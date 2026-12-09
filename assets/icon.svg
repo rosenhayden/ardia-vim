@@ -1,4 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#d97706"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">AV</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2a2e"/>
+      <stop offset="1" stop-color="#151517"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- a keycap -->
+  <rect x="12" y="15" width="34" height="36" rx="7" fill="#0b0b0c"/>
+  <rect x="12" y="12" width="34" height="34" rx="7" fill="#3a3a40" stroke="#4b4b52" stroke-width="1"/>
+  <text x="29" y="30" dy="0.36em" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" font-weight="700" fill="#f4f4f5">f</text>
+  <!-- a link-hint label, like the ones ardia-vim draws -->
+  <rect x="33" y="35" width="23" height="17" rx="4" fill="#fcd34d" stroke="#b45309" stroke-width="1.2"/>
+  <text x="44.5" y="43.5" dy="0.36em" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="800" fill="#1c1917">jk</text>
 </svg>
