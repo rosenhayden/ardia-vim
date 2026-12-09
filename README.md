@@ -126,7 +126,7 @@ sequenceDiagram
     participant A as Ardia
     participant P as Vim Keys plugin
     You->>US: press K
-    US->>A: replaceState(#ardia-vim:nextTab), then restore the URL
+    US->>A: replaceState to #35;ardia-vim:nextTab, then restore the URL
     A-->>P: tab.navigated (sameDocument)
     P->>P: allowlisted? active tab? under the rate limit?
     P->>A: commands.run("nextTab")
