@@ -194,3 +194,7 @@ npm run try -- --url https://developer.mozilla.org/   # ardia scripts test in a 
 | `test/` | Unit tests; `fixtures/tab-navigated.jsonl` holds events Ardia really sent for `K`, `3gt`, `4J`, `x`, `ww` |
 
 The plugin bundle includes Ardia's plugin SDK, which is GPL-3.0.
+
+## License
+
+[GPL-3.0](LICENSE). The plugin bundles Ardia's GPL-3.0 plugin SDK.

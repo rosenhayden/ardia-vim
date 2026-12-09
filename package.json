@@ -1,6 +1,7 @@
 {
   "name": "ardia-vim",
   "version": "0.1.0",
+  "license": "GPL-3.0-only",
   "private": true,
   "description": "Vim-style keyboard navigation for the Ardia browser: a userscript for in-page keys and a small plugin that relays browser-level keys to Ardia.",
   "type": "module",
