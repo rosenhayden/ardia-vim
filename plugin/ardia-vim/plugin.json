@@ -1,0 +1,31 @@
+{
+  "manifest": 2,
+  "name": "ardia-vim",
+  "title": "Vim Keys",
+  "description": "Runs the browser-level keys of the ardia-vim userscript: tabs, split panes, find, zoom and reader. Needs the ardia-vim userscript.",
+  "version": "0.1.0",
+  "icon": "keyboard",
+  "keywords": ["vim", "keyboard", "vimium", "shortcuts"],
+  "main": "dist/index.js",
+  "memoryMB": 64,
+  "activationEvents": ["onStartupFinished"],
+  "permissions": {
+    "tabs": "read",
+    "fullUrls": true,
+    "commands": true
+  },
+  "contributes": {
+    "hooks": ["tab.navigated"],
+    "settings": {
+      "rows": [
+        {
+          "key": "enabled",
+          "title": "Run keys relayed from pages",
+          "description": "Tab, split pane, find, zoom and reader keys typed in a page. Off: only the in-page keys work.",
+          "type": "toggle",
+          "default": true
+        }
+      ]
+    }
+  }
+}

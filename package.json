@@ -1,0 +1,27 @@
+{
+  "name": "ardia-vim",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vim-style keyboard navigation for the Ardia browser: a userscript for in-page keys and a small plugin that relays browser-level keys to Ardia.",
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "fetch-sdk": "sh scripts/fetch-sdk.sh",
+    "build": "node scripts/build.mjs",
+    "build:userscript": "node scripts/build.mjs userscript",
+    "build:plugin": "node scripts/build.mjs plugin",
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check": "ardia plugins check plugin/ardia-vim",
+    "try": "ardia scripts test dist/ardia-vim.user.js",
+    "ardia:install": "sh scripts/install.sh",
+    "ardia:uninstall": "sh scripts/uninstall.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

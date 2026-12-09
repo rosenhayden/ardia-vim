@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "@ardia/plugin-sdk",
+    "paths": {
+      "@ardia/plugin-sdk": ["./vendor/plugin-sdk/src/index.ts"],
+      "@ardia/plugin-sdk/jsx-runtime": ["./vendor/plugin-sdk/src/jsxRuntime.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}
