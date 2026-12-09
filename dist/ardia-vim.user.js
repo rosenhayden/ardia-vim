@@ -76,6 +76,10 @@
     ],
     scrollStep: 70,
     // pixels per j/k/h/l
+    smoothScroll: true,
+    // glide instead of jumping (off anyway when the system asks for reduced motion)
+    scrollEasing: 40,
+    // ms; lower is snappier, higher is floatier (a single j settles in ~6.6x this)
     sequenceTimeout: 1200,
     // ms before a half-typed sequence (g, y, w, z) is dropped
     hintAlphabet: "sadfjklewcmpgh"
@@ -151,7 +155,7 @@
     if (times > 1) relayed.times = times;
     return { type: "relay", relayed, label };
   }
-  function effectsFor(action, count, options, keys = "") {
+  function effectsFor(action, count, options, keys2 = "") {
     const n = repeat(count);
     switch (action) {
       case "scrollDown":
@@ -197,7 +201,7 @@
       case "firstTab":
         return [relay("selectTab", "first tab", options, "1")];
       case "nextTab":
-        if (keys === "gt" && count !== null) {
+        if (keys2 === "gt" && count !== null) {
           if (count >= 1 && count <= 8) return [relay("selectTab", `tab ${count}`, options, String(count))];
           return [{ type: "message", text: "Ardia can select tabs 1-8 by number" }];
         }
@@ -475,11 +479,11 @@ kbd { font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 3px 5
       for (const binding of bindings) {
         const row = document.createElement("div");
         row.className = "row";
-        const keys = document.createElement("span");
-        keys.className = "keys";
+        const keys2 = document.createElement("span");
+        keys2.className = "keys";
         const kbd = document.createElement("kbd");
         kbd.textContent = binding.keys;
-        keys.append(kbd);
+        keys2.append(kbd);
         const desc = document.createElement("span");
         desc.className = "desc";
         desc.textContent = binding.description;
@@ -489,7 +493,7 @@ kbd { font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 3px 5
           tag.textContent = relay2 ? "· Ardia" : binding.group === "Find" ? "· in page" : "· needs plugin";
           desc.append(tag);
         }
-        row.append(keys, desc);
+        row.append(keys2, desc);
         section.append(row);
       }
       groups.append(section);
@@ -548,6 +552,118 @@ kbd { font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 3px 5
     input.select();
   }
 
+  // src/userscript/smooth.ts
+  var SNAP = 0.5;
+  var SNAP_SPEED = 20;
+  var MAX_FRAME = 50;
+  var DRIFT = 2;
+  function clamp(value, max) {
+    return Math.min(Math.max(value, 0), Math.max(max, 0));
+  }
+  function approach(motion, target, dtMs, easing) {
+    const dt = Math.min(Math.max(dtMs, 0), MAX_FRAME);
+    const w = 1 / Math.max(easing, 1);
+    const a = motion.position - target;
+    const b = motion.velocity + w * a;
+    const decay = Math.exp(-w * dt);
+    const position = target + (a + b * dt) * decay;
+    const velocity = (b - w * (a + b * dt)) * decay;
+    if (Math.abs(position - target) <= SNAP && Math.abs(velocity) * 1e3 <= SNAP_SPEED) return { position: target, velocity: 0 };
+    return { position, velocity };
+  }
+  var SmoothScroller = class {
+    #glides = /* @__PURE__ */ new Map();
+    #running = false;
+    #last = 0;
+    #clock;
+    #options;
+    constructor(clock, options) {
+      this.#clock = clock;
+      this.#options = options;
+    }
+    // `key` identifies the scroller and axis, so presses on the same one add up.
+    by(key, port, delta) {
+      const glide = this.#glide(key, port);
+      glide.target = clamp(glide.target + delta, port.max());
+      this.#start();
+    }
+    to(key, port, position) {
+      const glide = this.#glide(key, port);
+      glide.target = clamp(position, port.max());
+      this.#start();
+    }
+    get active() {
+      return this.#glides.size > 0;
+    }
+    #glide(key, port) {
+      const existing = this.#glides.get(key);
+      if (existing && Math.abs(port.get() - existing.written) <= DRIFT) return existing;
+      const here = port.get();
+      const glide = { port, motion: { position: here, velocity: 0 }, target: here, written: here };
+      this.#glides.set(key, glide);
+      return glide;
+    }
+    #start() {
+      if (this.#running) return;
+      this.#running = true;
+      this.#last = this.#clock.now();
+      this.#clock.frame(() => this.#tick());
+    }
+    #tick() {
+      const now = this.#clock.now();
+      const dt = now - this.#last;
+      this.#last = now;
+      for (const [key, glide] of this.#glides) {
+        const actual = glide.port.get();
+        if (Math.abs(actual - glide.written) > DRIFT) {
+          this.#glides.delete(key);
+          continue;
+        }
+        const max = glide.port.max();
+        glide.target = clamp(glide.target, max);
+        glide.motion = approach(glide.motion, glide.target, dt, this.#options.easing);
+        const edge = clamp(glide.motion.position, max);
+        if (edge !== glide.motion.position) glide.motion = { position: edge, velocity: 0 };
+        glide.port.set(glide.motion.position);
+        glide.written = glide.port.get();
+        if (glide.motion.position === glide.target && glide.motion.velocity === 0) this.#glides.delete(key);
+      }
+      if (this.#glides.size === 0) {
+        this.#running = false;
+        return;
+      }
+      this.#clock.frame(() => this.#tick());
+    }
+  };
+  function isPage(element) {
+    return element === document.scrollingElement || element === document.documentElement;
+  }
+  function domPort(element, axis) {
+    const y = axis === "y";
+    return {
+      get: () => y ? element.scrollTop : element.scrollLeft,
+      // "instant" overrides a page's CSS `scroll-behavior: smooth`, which would fight the animation.
+      set: (position) => element.scrollTo({ [y ? "top" : "left"]: position, behavior: "instant" }),
+      max: () => {
+        if (isPage(element)) return y ? element.scrollHeight - window.innerHeight : element.scrollWidth - window.innerWidth;
+        return y ? element.scrollHeight - element.clientHeight : element.scrollWidth - element.clientWidth;
+      }
+    };
+  }
+  var keys = /* @__PURE__ */ new WeakMap();
+  function glideKey(element, axis) {
+    let pair = keys.get(element);
+    if (!pair) keys.set(element, pair = { x: {}, y: {} });
+    return pair[axis];
+  }
+  function prefersReducedMotion() {
+    return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  var domClock = {
+    now: () => performance.now(),
+    frame: (callback) => void requestAnimationFrame(callback)
+  };
+
   // src/userscript/effects.ts
   function deepActiveElement(doc = document) {
     let active = doc.activeElement;
@@ -588,9 +704,16 @@ kbd { font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 3px 5
     if (pageScrolls(page, axis)) return page;
     return scrollerFrom(document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2), axis, page) ?? page;
   }
+  var glider = null;
+  function smoothScroller(host2) {
+    return glider ??= new SmoothScroller(domClock, { easing: host2.config.scrollEasing });
+  }
+  function smoothly(host2) {
+    return host2.config.smoothScroll && !prefersReducedMotion();
+  }
   function viewportOf(element, axis) {
-    const isPage = element === document.scrollingElement || element === document.documentElement;
-    if (isPage) return axis === "y" ? window.innerHeight : window.innerWidth;
+    const isPage2 = element === document.scrollingElement || element === document.documentElement;
+    if (isPage2) return axis === "y" ? window.innerHeight : window.innerWidth;
     return axis === "y" ? element.clientHeight : element.clientWidth;
   }
   var TEXT_INPUTS = "input:not([type]), input[type=text], input[type=search], input[type=email], input[type=url], input[type=tel], input[type=password], input[type=number], textarea, [contenteditable=''], [contenteditable=true], [role=textbox], [role=searchbox]";
@@ -672,13 +795,22 @@ kbd { font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 3px 5
         const element = scroller(effect.axis);
         const size = effect.unit === "step" ? host2.config.scrollStep : viewportOf(element, effect.axis) / 2;
         const delta = effect.amount * size;
-        const smooth = effect.unit === "halfPage";
-        element.scrollBy({ [effect.axis === "y" ? "top" : "left"]: delta, behavior: smooth ? "smooth" : "instant" });
+        if (!smoothly(host2)) {
+          element.scrollBy({ [effect.axis === "y" ? "top" : "left"]: delta, behavior: "instant" });
+          return;
+        }
+        smoothScroller(host2).by(glideKey(element, effect.axis), domPort(element, effect.axis), delta);
         return;
       }
       case "scrollTo": {
         const element = scroller("y");
-        element.scrollTo({ top: effect.edge === "top" ? 0 : element.scrollHeight, behavior: "smooth" });
+        const port = domPort(element, "y");
+        const top = effect.edge === "top" ? 0 : port.max();
+        if (!smoothly(host2)) {
+          element.scrollTo({ top, behavior: "instant" });
+          return;
+        }
+        smoothScroller(host2).to(glideKey(element, "y"), port, top);
         return;
       }
       case "history":
@@ -851,20 +983,20 @@ kbd { font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 3px 5
   var MAX_COUNT = 999;
   function buildKeyMap(entries) {
     const map = /* @__PURE__ */ new Map();
-    for (const [keys, action] of entries) {
-      if (keys.length === 0) throw new Error("empty key sequence");
-      if (map.has(keys)) throw new Error(`"${keys}" is bound twice`);
-      map.set(keys, action);
+    for (const [keys2, action] of entries) {
+      if (keys2.length === 0) throw new Error("empty key sequence");
+      if (map.has(keys2)) throw new Error(`"${keys2}" is bound twice`);
+      map.set(keys2, action);
     }
-    for (const keys of map.keys()) {
-      for (let end = 1; end < keys.length; end++) {
-        if (map.has(keys.slice(0, end))) throw new Error(`"${keys.slice(0, end)}" hides "${keys}"`);
+    for (const keys2 of map.keys()) {
+      for (let end = 1; end < keys2.length; end++) {
+        if (map.has(keys2.slice(0, end))) throw new Error(`"${keys2.slice(0, end)}" hides "${keys2}"`);
       }
     }
     return map;
   }
-  function isPrefix(map, keys) {
-    for (const bound of map.keys()) if (bound.length > keys.length && bound.startsWith(keys)) return true;
+  function isPrefix(map, keys2) {
+    for (const bound of map.keys()) if (bound.length > keys2.length && bound.startsWith(keys2)) return true;
     return false;
   }
   function isIdle(state) {
@@ -876,12 +1008,12 @@ kbd { font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 3px 5
       const count = Math.min(Number(state.count + key), MAX_COUNT);
       return { kind: "pending", state: { count: String(count), keys: "", at: now } };
     }
-    const keys = state.keys + key;
-    const action = map.get(keys);
+    const keys2 = state.keys + key;
+    const action = map.get(keys2);
     if (action !== void 0) {
-      return { kind: "match", state: EMPTY, action, count: state.count === "" ? null : Number(state.count), keys };
+      return { kind: "match", state: EMPTY, action, count: state.count === "" ? null : Number(state.count), keys: keys2 };
     }
-    if (isPrefix(map, keys)) return { kind: "pending", state: { count: state.count, keys, at: now } };
+    if (isPrefix(map, keys2)) return { kind: "pending", state: { count: state.count, keys: keys2, at: now } };
     if (state.keys !== "") return feed(map, EMPTY, key, now, timeout);
     return { kind: "pass", state: EMPTY };
   }

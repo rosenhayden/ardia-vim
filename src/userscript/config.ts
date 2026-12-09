@@ -15,6 +15,8 @@ export const CONFIG = {
   ] as string[],
 
   scrollStep: 70, // pixels per j/k/h/l
+  smoothScroll: true, // glide instead of jumping (off anyway when the system asks for reduced motion)
+  scrollEasing: 40, // ms; lower is snappier, higher is floatier (a single j settles in ~6.6x this)
   sequenceTimeout: 1200, // ms before a half-typed sequence (g, y, w, z) is dropped
   hintAlphabet: "sadfjklewcmpgh",
 };

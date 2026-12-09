@@ -4,9 +4,10 @@ import { markerUrl, type Relayed } from "../shared/protocol.ts";
 import type { Effect } from "./dispatch.ts";
 import { isEditable } from "./keys.ts";
 import { flash, findAgain, lastFindQuery, openFind, toggleHelp } from "./ui.ts";
+import { domClock, domPort, glideKey, prefersReducedMotion, SmoothScroller } from "./smooth.ts";
 
 export type Host = {
-  config: { relay: boolean; scrollStep: number };
+  config: { relay: boolean; scrollStep: number; smoothScroll: boolean; scrollEasing: number };
   startHints(newTab: boolean): void;
   enterInsert(): void;
 };
@@ -60,6 +61,16 @@ function scroller(axis: "x" | "y"): Element {
   }
   if (pageScrolls(page, axis)) return page;
   return scrollerFrom(document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2), axis, page) ?? page;
+}
+
+let glider: SmoothScroller | null = null;
+
+function smoothScroller(host: Host): SmoothScroller {
+  return (glider ??= new SmoothScroller(domClock, { easing: host.config.scrollEasing }));
+}
+
+function smoothly(host: Host): boolean {
+  return host.config.smoothScroll && !prefersReducedMotion();
 }
 
 function viewportOf(element: Element, axis: "x" | "y"): number {
@@ -167,13 +178,22 @@ export function run(effect: Effect, host: Host): void {
       const element = scroller(effect.axis);
       const size = effect.unit === "step" ? host.config.scrollStep : viewportOf(element, effect.axis) / 2;
       const delta = effect.amount * size;
-      const smooth = effect.unit === "halfPage";
-      element.scrollBy({ [effect.axis === "y" ? "top" : "left"]: delta, behavior: smooth ? "smooth" : "instant" } as ScrollToOptions);
+      if (!smoothly(host)) {
+        element.scrollBy({ [effect.axis === "y" ? "top" : "left"]: delta, behavior: "instant" } as ScrollToOptions);
+        return;
+      }
+      smoothScroller(host).by(glideKey(element, effect.axis), domPort(element, effect.axis), delta);
       return;
     }
     case "scrollTo": {
       const element = scroller("y");
-      element.scrollTo({ top: effect.edge === "top" ? 0 : element.scrollHeight, behavior: "smooth" });
+      const port = domPort(element, "y");
+      const top = effect.edge === "top" ? 0 : port.max();
+      if (!smoothly(host)) {
+        element.scrollTo({ top, behavior: "instant" });
+        return;
+      }
+      smoothScroller(host).to(glideKey(element, "y"), port, top);
       return;
     }
     case "history":

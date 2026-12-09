@@ -155,6 +155,8 @@ Edit [`src/userscript/config.ts`](src/userscript/config.ts) and run `npm run bui
 - `relay`: send browser-level keys to the plugin. Default `true`.
 - `exclude`: Chrome match patterns where ardia-vim does nothing. They become `@exclude-match` lines, so Ardia doesn't inject the script there at all. Defaults: Gmail, Google Docs and Figma, which have their own keyboard UIs.
 - `scrollStep`: pixels per step. Default 70.
+- `smoothScroll`: glide instead of jumping, for `j`/`k`/`h`/`l`, `d`/`u` and `gg`/`G`. Holding a key scrolls at a steady speed. It's off automatically when macOS's Reduce Motion is on, and wheel or trackpad scrolling takes over mid-glide. Default `true`.
+- `scrollEasing`: how floaty the glide is, in ms. A single `j` settles in about 6.6 times this. Default 40.
 - `sequenceTimeout`: ms to finish a two-key sequence. Default 1200.
 - `hintAlphabet`: characters used for hint labels.
 
